@@ -96,13 +96,13 @@ snow.destroy();     // removes DOM & listeners
 | Option | Default | Meaning |
 |---|---|---|
 | `container` | `null` (viewport) | Element or selector to fill instead |
-| `density` (alias `intensity`) | `0.70` | Base intensity 0..1 |
+| `density` (alias `intensity`) | `0.85` | Base intensity 0..1 |
 | `wind` | `0.15` | Base wind −1..1 |
 | `storm` | `0` | Base storm 0..1 |
 | `speed` | `1` | Fall-speed multiplier |
 | `color` | `'255,255,255'` | Flake RGB triplet (use e.g. `'170,195,235'` on light themes) |
 | `zIndex` | `999` | Put it below your modals if needed |
-| `maxFlakes` | `0` (auto) | Hard cap; auto = 48 reduced-motion / 420 phones / 1400–2800 desktop |
+| `maxFlakes` | `0` (auto) | Hard cap; auto = 48 reduced-motion / 650 phones / 2200–4200 desktop |
 | `ambient` / `mouse` / `scroll` | `true` | Toggle the built-in senses |
 | `frost` | `false` | Screen edges gradually freeze over while it snows |
 | `frostSpeed` | `1` | Frost growth multiplier (full frost in ~1–2 min at 1) |

@@ -27,25 +27,28 @@
    * wind: share of global wind · swirl: wobble · fall: fall multiplier
    * ------------------------------------------------------------------ */
   /* Five depth planes: a dense dust of tiny far flakes, several middle
-     planes, and a sparse front plane. share = fraction of the field. */
+     planes, and a sparse front plane. share = fraction of the field.
+     Effective fall at default settings is roughly vy*fall px/s:
+     ~35 / 60 / 95 / 140 / 200 px/s from far to front — real falling
+     snow crosses the screen in seconds, not in slow motion. */
   var LAYERS = [
-    { r0: 0.10, r1: 0.38, a0: 0.05, a1: 0.20, vy: 7,  wind: 0.18, swirl: 0.22, fall: 0.38, share: 0.36 },
-    { r0: 0.28, r1: 0.65, a0: 0.12, a1: 0.34, vy: 12, wind: 0.32, swirl: 0.35, fall: 0.60, share: 0.27 },
-    { r0: 0.50, r1: 1.05, a0: 0.24, a1: 0.55, vy: 19, wind: 0.50, swirl: 0.50, fall: 0.85, share: 0.20 },
-    { r0: 0.85, r1: 1.65, a0: 0.40, a1: 0.78, vy: 28, wind: 0.68, swirl: 0.62, fall: 1.05, share: 0.11 },
-    { r0: 1.30, r1: 2.50, a0: 0.55, a1: 0.95, vy: 38, wind: 0.85, swirl: 0.75, fall: 1.25, share: 0.06 }
+    { r0: 0.10, r1: 0.38, a0: 0.05, a1: 0.20, vy: 58,  wind: 0.18, swirl: 0.22, fall: 0.60, share: 0.36 },
+    { r0: 0.28, r1: 0.65, a0: 0.12, a1: 0.34, vy: 80,  wind: 0.32, swirl: 0.35, fall: 0.75, share: 0.27 },
+    { r0: 0.50, r1: 1.05, a0: 0.24, a1: 0.55, vy: 106, wind: 0.50, swirl: 0.50, fall: 0.90, share: 0.20 },
+    { r0: 0.85, r1: 1.65, a0: 0.40, a1: 0.78, vy: 133, wind: 0.68, swirl: 0.62, fall: 1.05, share: 0.11 },
+    { r0: 1.30, r1: 2.50, a0: 0.55, a1: 0.95, vy: 167, wind: 0.85, swirl: 0.75, fall: 1.20, share: 0.06 }
   ];
 
   var PRESETS = {
-    calm:     { intensity: 0.45, wind: 0.10, storm: 0.00 },
-    snowfall: { intensity: 0.70, wind: 0.20, storm: 0.15 },
-    blizzard: { intensity: 1.00, wind: 0.75, storm: 0.90 },
+    calm:     { intensity: 0.55, wind: 0.10, storm: 0.05 },
+    snowfall: { intensity: 0.85, wind: 0.25, storm: 0.30 },
+    blizzard: { intensity: 1.00, wind: 0.85, storm: 1.00 },
     clear:    { intensity: 0.00, wind: 0.00, storm: 0.00 }
   };
 
   var DEFAULTS = {
     container: null,      // element to fill; null = whole viewport (fixed)
-    density: 0.70,        // base intensity 0..1 (alias: intensity)
+    density: 0.85,        // base intensity 0..1 (alias: intensity)
     wind: 0.15,           // base wind -1..1 (left..right)
     storm: 0,             // base storm 0..1
     speed: 1,             // global fall-speed multiplier
@@ -245,11 +248,11 @@
   SnowMindInstance.prototype._peakCount = function () {
     if (this.opts.maxFlakes > 0) return this.opts.maxFlakes;
     if (prefersReducedMotion()) return 48;
-    if (isLiteDevice(this.w)) return 420;
+    if (isLiteDevice(this.w)) return 650;
     var w = this.w || global.innerWidth || 1200;
-    if (w < 900) return 1400;
-    if (w < 1400) return 2100;
-    return 2800;
+    if (w < 900) return 2200;
+    if (w < 1400) return 3200;
+    return 4200;
   };
 
   /* ---------------------------- signal ---------------------------- *
@@ -370,7 +373,7 @@
       windBias: windBias,
       drift: (Math.random() - 0.5) * (2.5 + z * 1.8),
       wobble: Math.random() * Math.PI * 2,
-      wobbleSp: 0.28 + Math.random() * 0.55,
+      wobbleSp: 0.40 + Math.random() * 0.80,
       swirl: (0.8 + Math.random() * 2.2) * Z.swirl,
       age: age, fadeDur: fadeDur
     };
@@ -412,7 +415,7 @@
       var windPull = windPx * f.windBias * Z.wind + f.drift;
       f.vx += (windPull - f.vx) * Math.min(1, dt * 0.55); /* flakes chase wind slowly */
       var fall = f.vy * Z.fall * this.opts.speed *
-        (0.35 + this.live.intensity * 0.30 + storm * 0.45) * this.live.fall * visibility;
+        (0.55 + this.live.intensity * 0.45 + storm * 0.65) * this.live.fall * visibility;
       f.x += (f.vx + swirlX) * dt;
       f.y += (fall + swirlY) * dt;
 
@@ -459,7 +462,7 @@
     this.live.intensity = lerpStep(this.live.intensity, sig.intensity, dt, 2.2);
     this.live.storm = lerpStep(this.live.storm, sig.storm, dt, 1.6);
     this.live.fall = lerpStep(this.live.fall, sig.fall, dt, 1.8);
-    this.live.windPx = lerpStep(this.live.windPx, sig.wind * 62, dt, 0.65);
+    this.live.windPx = lerpStep(this.live.windPx, sig.wind * 95, dt, 0.65);
 
     /* population follows intensity; while melting it thins with the fade */
     var peak = this._peakCount();
@@ -612,7 +615,7 @@
   var defaultInstance = null;
 
   return {
-    version: '1.1.0',
+    version: '1.2.0',
     PRESETS: PRESETS,
     create: function (options) { return new SnowMindInstance(options); },
     /** Shortcut: one shared full-screen instance. */
