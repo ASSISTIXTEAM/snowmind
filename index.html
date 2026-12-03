@@ -118,6 +118,7 @@
       <label><input type="checkbox" id="ambient" checked> ambient</label>
       <label><input type="checkbox" id="mouse" checked> mouse</label>
       <label><input type="checkbox" id="scroll" checked> scroll</label>
+      <label><input type="checkbox" id="frost" checked> frost edges</label>
     </div>
     <p id="err"></p>
   </section>
@@ -125,7 +126,7 @@
 
 <div class="install" id="install" title="Click to copy">&lt;script src="https://cdn.jsdelivr.net/gh/ASSISTIXTEAM/snowmind@main/snowmind.js"&gt;&lt;/script&gt;</div>
 
-<script src="snowmind.js?v=1.0.1"></script>
+<script src="snowmind.js?v=1.1.0"></script>
 <script>
   (function () {
     var err = document.getElementById('err');
@@ -136,7 +137,7 @@
     var snow;
     try {
       /* zIndex 1: snow sits behind the glass, so the panel frosts it */
-      snow = SnowMind.create({ zIndex: 1, density: 0.7, wind: 0.15 });
+      snow = SnowMind.create({ zIndex: 1, density: 0.7, wind: 0.15, frost: true });
       snow.start();
     } catch (e) { fail('SnowMind error: ' + e.message); return; }
 
@@ -157,7 +158,7 @@
     }
     bind('intensity', 'iv', function (v) { snow.setIntensity(v); });
     bind('wind', 'wv', function (v) { snow.setWind(v); });
-    ['ambient', 'mouse', 'scroll'].forEach(function (id) {
+    ['ambient', 'mouse', 'scroll', 'frost'].forEach(function (id) {
       document.getElementById(id).addEventListener('change', function (e) { snow.opts[id] = e.target.checked; });
     });
     document.getElementById('install').addEventListener('click', function () {

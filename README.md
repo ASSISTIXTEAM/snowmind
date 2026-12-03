@@ -17,8 +17,15 @@ a music player — anything with a `<body>`.
 
 ## Why it feels alive
 
-- **Three depth layers.** Far flakes are tiny, dim and slow; near flakes are
-  bigger, brighter and catch more wind. Painted back-to-front, like real snow.
+- **Five depth planes.** A dense dust of tiny far flakes, several middle
+  planes, and a sparse front plane. Painted back-to-front, like real snow.
+- **It starts like weather, not a curtain.** On start the whole sky is already
+  full of falling snow (seeded everywhere + a silent pre-simulation), then it
+  fades in. Newcomers during the first seconds are born mid-air and fade in
+  one by one — never a band dropping from the top or streaming from a corner.
+- **Frosted edges (optional).** With `frost: true` the rims and corners of the
+  screen gradually ice over while it snows — faster in a storm — and thaw
+  when the snow melts away.
 - **Weather, not settings.** Density, wind and storm are smoothed every frame
   through layered easing — gusts arrive over seconds, never snap. That's the
   difference between "snow generator" and weather.
@@ -80,6 +87,7 @@ snow.destroy();     // removes DOM & listeners
 | `snow.setWind(-1..1)` | Manual wind, left ↔ right |
 | `snow.setStorm(0..1)` | Storm strength (fall speed + sway) |
 | `snow.preset(name)` | `'calm'` · `'snowfall'` · `'blizzard'` · `'clear'` |
+| `snow.setFrost(bool)` | Toggle gradual freezing of the screen edges |
 | `snow.addDriver(fn)` | Plug any signal source; returns a detach function |
 | `snow.destroy()` | Remove everything |
 
@@ -94,8 +102,11 @@ snow.destroy();     // removes DOM & listeners
 | `speed` | `1` | Fall-speed multiplier |
 | `color` | `'255,255,255'` | Flake RGB triplet (use e.g. `'170,195,235'` on light themes) |
 | `zIndex` | `999` | Put it below your modals if needed |
-| `maxFlakes` | `0` (auto) | Hard cap; auto = 48 reduced-motion / 280 phones / 900–1600 desktop |
+| `maxFlakes` | `0` (auto) | Hard cap; auto = 48 reduced-motion / 420 phones / 1400–2800 desktop |
 | `ambient` / `mouse` / `scroll` | `true` | Toggle the built-in senses |
+| `frost` | `false` | Screen edges gradually freeze over while it snows |
+| `frostSpeed` | `1` | Frost growth multiplier (full frost in ~1–2 min at 1) |
+| `frostMax` | `0.85` | Frost opacity ceiling 0..1 |
 | `autoStart` | `false` | Start immediately on `create()` |
 
 ## Drivers: teach it anything

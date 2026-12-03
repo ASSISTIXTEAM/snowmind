@@ -1,6 +1,6 @@
 {
   "name": "snowmind",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Smart snowfall for any website — a living weather engine that senses mouse, scroll, weather and sound. Zero dependencies.",
   "main": "snowmind.js",
   "module": "snowmind.mjs",

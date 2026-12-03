@@ -26,10 +26,14 @@
    * r: radius px · a: opacity · vy: base fall px/s
    * wind: share of global wind · swirl: wobble · fall: fall multiplier
    * ------------------------------------------------------------------ */
+  /* Five depth planes: a dense dust of tiny far flakes, several middle
+     planes, and a sparse front plane. share = fraction of the field. */
   var LAYERS = [
-    { r0: 0.18, r1: 0.65, a0: 0.10, a1: 0.32, vy: 11, wind: 0.28, swirl: 0.35, fall: 0.48 },
-    { r0: 0.40, r1: 1.15, a0: 0.26, a1: 0.58, vy: 20, wind: 0.55, swirl: 0.55, fall: 0.82 },
-    { r0: 0.75, r1: 2.00, a0: 0.48, a1: 0.92, vy: 30, wind: 0.78, swirl: 0.70, fall: 1.10 }
+    { r0: 0.10, r1: 0.38, a0: 0.05, a1: 0.20, vy: 7,  wind: 0.18, swirl: 0.22, fall: 0.38, share: 0.36 },
+    { r0: 0.28, r1: 0.65, a0: 0.12, a1: 0.34, vy: 12, wind: 0.32, swirl: 0.35, fall: 0.60, share: 0.27 },
+    { r0: 0.50, r1: 1.05, a0: 0.24, a1: 0.55, vy: 19, wind: 0.50, swirl: 0.50, fall: 0.85, share: 0.20 },
+    { r0: 0.85, r1: 1.65, a0: 0.40, a1: 0.78, vy: 28, wind: 0.68, swirl: 0.62, fall: 1.05, share: 0.11 },
+    { r0: 1.30, r1: 2.50, a0: 0.55, a1: 0.95, vy: 38, wind: 0.85, swirl: 0.75, fall: 1.25, share: 0.06 }
   ];
 
   var PRESETS = {
@@ -51,6 +55,9 @@
     ambient: true,        // autonomous living weather (recommended)
     mouse: true,          // mouse sweeps push the wind
     scroll: true,         // fast scrolling stirs a gust
+    frost: false,         // screen edges gradually freeze over while it snows
+    frostSpeed: 1,        // frost growth multiplier (1 = full frost in ~1-2 min)
+    frostMax: 0.85,       // frost opacity ceiling 0..1
     autoStart: false
   };
 
@@ -108,6 +115,8 @@
 
     this.drivers = [];
     this.flakes = [];
+    this.frostLevel = 0;
+    this.startedAt = -10;
     this.wanted = false;
     this.destroyed = false;
     this.time = 0;
@@ -130,6 +139,28 @@
     var canvas = document.createElement('canvas');
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;';
     root.appendChild(canvas);
+
+    /* Frost overlay: masked to the edges, so the centre stays clear and
+       only rims/corners ice over. Opacity is driven by frostLevel. */
+    var frost = document.createElement('div');
+    frost.className = 'snowmind-frost';
+    var mask = 'radial-gradient(120% 92% at 50% 50%, transparent 52%, rgba(0,0,0,0.6) 78%, #000 100%)';
+    frost.style.cssText =
+      'position:absolute;inset:0;opacity:0;pointer-events:none;' +
+      'background:' +
+      'radial-gradient(46% 30% at 0% 0%, rgba(215,238,255,0.75), transparent 70%),' +
+      'radial-gradient(46% 30% at 100% 0%, rgba(215,238,255,0.75), transparent 70%),' +
+      'radial-gradient(46% 30% at 0% 100%, rgba(215,238,255,0.75), transparent 70%),' +
+      'radial-gradient(46% 30% at 100% 100%, rgba(215,238,255,0.75), transparent 70%),' +
+      'linear-gradient(to bottom, rgba(200,230,255,0.5), transparent 16%),' +
+      'linear-gradient(to top, rgba(200,230,255,0.5), transparent 16%),' +
+      'linear-gradient(to right, rgba(200,230,255,0.5), transparent 12%),' +
+      'linear-gradient(to left, rgba(200,230,255,0.5), transparent 12%);' +
+      'box-shadow:inset 0 0 90px rgba(190,225,255,0.55), inset 0 0 26px rgba(235,248,255,0.65);' +
+      'backdrop-filter:blur(3px) saturate(130%);-webkit-backdrop-filter:blur(3px) saturate(130%);' +
+      'mask-image:' + mask + ';-webkit-mask-image:' + mask + ';';
+    root.appendChild(frost);
+    this.frostEl = frost;
 
     if (this.container) {
       var cs = global.getComputedStyle ? global.getComputedStyle(this.container) : null;
@@ -214,11 +245,11 @@
   SnowMindInstance.prototype._peakCount = function () {
     if (this.opts.maxFlakes > 0) return this.opts.maxFlakes;
     if (prefersReducedMotion()) return 48;
-    if (isLiteDevice(this.w)) return 280;
+    if (isLiteDevice(this.w)) return 420;
     var w = this.w || global.innerWidth || 1200;
-    if (w < 900) return 900;
-    if (w < 1400) return 1300;
-    return 1600;
+    if (w < 900) return 1400;
+    if (w < 1400) return 2100;
+    return 2800;
   };
 
   /* ---------------------------- signal ---------------------------- *
@@ -293,26 +324,41 @@
 
   /* ---------------------------- flakes ---------------------------- */
 
+  function pickLayer() {
+    var roll = Math.random(), acc = 0;
+    for (var i = 0; i < LAYERS.length; i++) {
+      acc += LAYERS[i].share;
+      if (roll < acc) return i;
+    }
+    return LAYERS.length - 1;
+  }
+
   SnowMindInstance.prototype._spawn = function (anywhere) {
     var w = this.w, h = this.h;
-    var roll = Math.random();
-    var z = roll < 0.48 ? 0 : (roll < 0.82 ? 1 : 2); /* 48% far / 34% mid / 18% near */
+    var z = pickLayer();
     var Z = LAYERS[z];
     var windBias = 0.82 + Math.random() * 0.28;
     if (Math.random() < 0.08) windBias = 0.55 + Math.random() * 0.20;
 
     var x = Math.random() * (w + 40) - 20;
-    var y;
+    var y, age, fadeDur;
     var windPx = this.live.windPx;
     if (anywhere) {
-      y = Math.random() * h * 0.96;
-    } else if (Math.abs(windPx) > 18 && Math.random() < 0.22) {
-      /* strong wind: flakes stream in from the upwind side */
+      /* born mid-air (start of snowfall / population ramp): spread over
+         the whole sky and fade in individually — no falling "curtain" */
+      y = Math.random() * h * 0.98;
+      age = Math.random() * 1.2;         /* desynchronised from birth */
+      fadeDur = 0.9 + Math.random() * 1.1;
+    } else if (Math.abs(windPx) > 18 && Math.random() < 0.12) {
+      /* strong wind: some flakes stream in from the upwind side, spread
+         over the full height and a wide off-screen margin (no strip) */
       var side = windPx >= 0 ? -1 : 1;
-      x = side < 0 ? -10 - Math.random() * 30 : w + 10 + Math.random() * 30;
-      y = Math.random() * h * 0.55;
+      x = side < 0 ? -10 - Math.random() * 130 : w + 10 + Math.random() * 130;
+      y = Math.random() * h;
+      age = 0; fadeDur = 0.7 + Math.random() * 0.6;
     } else {
       y = -6 - Math.random() * 36;
+      age = 0; fadeDur = 0.35;
     }
 
     return {
@@ -322,10 +368,11 @@
       vy: Z.vy * (0.85 + Math.random() * 0.30),
       vx: windPx * windBias * Z.wind * 0.15 + (Math.random() - 0.5) * 2,
       windBias: windBias,
-      drift: (Math.random() - 0.5) * (2.5 + z * 2.5),
+      drift: (Math.random() - 0.5) * (2.5 + z * 1.8),
       wobble: Math.random() * Math.PI * 2,
       wobbleSp: 0.28 + Math.random() * 0.55,
-      swirl: (0.8 + Math.random() * 2.2) * Z.swirl
+      swirl: (0.8 + Math.random() * 2.2) * Z.swirl,
+      age: age, fadeDur: fadeDur
     };
   };
 
@@ -333,8 +380,47 @@
     /* a fallen flake is reborn at the top — the field never pops */
     f.x = Math.random() * (this.w + 30) - 15;
     f.y = -6 - Math.random() * 28;
+    f.age = 0; f.fadeDur = 0.35;
     var Z = LAYERS[f.z] || LAYERS[1];
     f.vx = this.live.windPx * f.windBias * Z.wind * 0.20 + (Math.random() - 0.5) * 1.5;
+  };
+
+  /* Fill the whole sky at once, then run the physics silently for a few
+     seconds: when the snow becomes visible it is already falling,
+     mixed and wind-blown — it never starts as a band at the top/side. */
+  SnowMindInstance.prototype._seedField = function () {
+    var peak = this._peakCount();
+    var factor = this.live.intensity <= 0.01 ? 0 : 0.16 + this.live.intensity * 1.02;
+    var n = Math.round(peak * factor);
+    this.flakes.length = 0;
+    for (var i = 0; i < n; i++) this.flakes.push(this._spawn(true));
+    var step = 1 / 30;
+    for (var t = 0; t < 2.6; t += step) this._advance(step);
+  };
+
+  SnowMindInstance.prototype._advance = function (dt) {
+    var storm = this.live.storm, windPx = this.live.windPx;
+    var w = this.w, h = this.h;
+    var visibility = 0.7 + this.live.master * 0.4;
+    for (var i = 0; i < this.flakes.length; i++) {
+      var f = this.flakes[i];
+      var Z = LAYERS[f.z] || LAYERS[1];
+      f.age += dt;
+      f.wobble += f.wobbleSp * dt;
+      var swirlX = Math.sin(f.wobble) * f.swirl * (0.45 + storm * 0.25);
+      var swirlY = Math.cos(f.wobble * 0.7) * (0.8 + f.z * 1.1) * (0.35 + storm * 0.20);
+      var windPull = windPx * f.windBias * Z.wind + f.drift;
+      f.vx += (windPull - f.vx) * Math.min(1, dt * 0.55); /* flakes chase wind slowly */
+      var fall = f.vy * Z.fall * this.opts.speed *
+        (0.35 + this.live.intensity * 0.30 + storm * 0.45) * this.live.fall * visibility;
+      f.x += (f.vx + swirlX) * dt;
+      f.y += (fall + swirlY) * dt;
+
+      /* wrap with a wide random entry offset — never a column at the edge */
+      if (f.x < -60) { f.x = w + 30 + Math.random() * 80; f.y = Math.random() * h; }
+      if (f.x > w + 60) { f.x = -30 - Math.random() * 80; f.y = Math.random() * h; }
+      if (f.y > h + 24) this._recycle(f);
+    }
   };
 
   /* ----------------------------- frame ----------------------------- */
@@ -362,6 +448,7 @@
     if (!this.wanted && this.live.master <= 0.001) {
       this.flakes.length = 0;
       this.live.master = 0;
+      this._paintFrost(0);
       return; /* fully melted: RAF stops, zero idle cost */
     }
 
@@ -379,44 +466,28 @@
     var countFactor = this.live.intensity <= 0.01 ? 0 : 0.16 + this.live.intensity * 1.02;
     var wantN = Math.round(peak * countFactor * Math.max(0.55, this.live.master));
     if (!this.wanted) wantN = Math.round(wantN * this.live.master);
-    if (this.flakes.length === 0 && wantN > 0 && this.live.master > 0.02) {
-      var seedN = Math.min(wantN, Math.round(peak * 0.6));
-      for (var s = 0; s < seedN; s++) this.flakes.push(this._spawn(true));
-    }
-    while (this.flakes.length < wantN) this.flakes.push(this._spawn(false));
+    /* Natural onset: for the first seconds after start, newcomers are
+       born all over the sky and fade in one by one. Later they enter
+       from the top / upwind side as usual. */
+    var inRamp = this.wanted && (this.time - this.startedAt) < 3.5;
+    while (this.flakes.length < wantN) this.flakes.push(this._spawn(inRamp));
     if (this.flakes.length > wantN + 40) {
       this.flakes.length = Math.max(wantN, this.flakes.length - Math.ceil(dt * 90));
     }
 
-    var storm = this.live.storm, windPx = this.live.windPx;
-    var visibility = 0.7 + this.live.master * 0.4;
-    for (var i = 0; i < this.flakes.length; i++) {
-      var f = this.flakes[i];
-      var Z = LAYERS[f.z] || LAYERS[1];
-      f.wobble += f.wobbleSp * dt;
-      var swirlX = Math.sin(f.wobble) * f.swirl * (0.45 + storm * 0.25);
-      var swirlY = Math.cos(f.wobble * 0.7) * (0.8 + f.z * 1.6) * (0.35 + storm * 0.20);
-      var windPull = windPx * f.windBias * Z.wind + f.drift;
-      f.vx += (windPull - f.vx) * Math.min(1, dt * 0.55); /* flakes chase wind slowly */
-      var fall = f.vy * Z.fall * this.opts.speed *
-        (0.35 + this.live.intensity * 0.30 + storm * 0.45) * this.live.fall * visibility;
-      f.x += (f.vx + swirlX) * dt;
-      f.y += (fall + swirlY) * dt;
-
-      if (f.x < -50) f.x = w + 40;
-      if (f.x > w + 50) f.x = -40;
-      if (f.y > h + 24) this._recycle(f);
-    }
+    this._advance(dt);
+    this._updateFrost(dt);
 
     /* paint far -> near so near flakes occlude far ones */
     var master = Math.max(0.08, this.live.master);
     var reduced = prefersReducedMotion();
-    for (var zi = 0; zi < 3; zi++) {
+    for (var zi = 0; zi < LAYERS.length; zi++) {
       for (var j = 0; j < this.flakes.length; j++) {
         var fl = this.flakes[j];
         if (fl.z !== zi) continue;
-        var a = fl.a * master * (reduced ? 0.55 : 1);
-        if (a < 0.03) continue;
+        var fadeIn = clamp(fl.age / fl.fadeDur, 0, 1);
+        var a = fl.a * master * fadeIn * (reduced ? 0.55 : 1);
+        if (a < 0.02) continue;
         ctx.beginPath();
         ctx.fillStyle = 'rgba(' + this.opts.color + ',' + a.toFixed(3) + ')';
         ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
@@ -425,6 +496,30 @@
     }
 
     this._loop();
+  };
+
+  /* Frost grows slowly (minutes, faster in a storm) and melts faster
+     than it grew. Corners/rims only — the overlay is edge-masked. */
+  SnowMindInstance.prototype._updateFrost = function (dt) {
+    if (!this.frostEl) return;
+    var on = !!this.opts.frost;
+    var targetF = (on && this.wanted)
+      ? clamp(0.2 + this.live.intensity * 0.45 + this.live.storm * 0.5, 0, 1) : 0;
+    var speed = this.opts.frostSpeed || 1;
+    if (targetF > this.frostLevel) {
+      this.frostLevel = lerpStep(this.frostLevel, targetF, dt, 0.012 * speed * (1 + this.live.storm));
+    } else {
+      this.frostLevel = lerpStep(this.frostLevel, targetF, dt, 0.06 * speed);
+    }
+    this._paintFrost(this.frostLevel * (this.opts.frostMax || 0.85));
+  };
+
+  SnowMindInstance.prototype._paintFrost = function (opacity) {
+    if (!this.frostEl) return;
+    var v = Math.round(clamp(opacity, 0, 1) * 200) / 200; /* avoid style churn */
+    if (this._frostPainted === v) return;
+    this._frostPainted = v;
+    this.frostEl.style.opacity = v.toFixed(3);
   };
 
   SnowMindInstance.prototype._loop = function () {
@@ -438,10 +533,23 @@
 
   SnowMindInstance.prototype.start = function () {
     if (this.destroyed) return this;
+    var freshStart = !this.wanted && this.live.master <= 0.01;
     this.wanted = true;
     this.lastTs = 0;
     this._resize();
+    if (freshStart) {
+      /* The sky is already full of falling snow when it fades in:
+         seeded everywhere + 2.6 s of silent pre-simulation. */
+      this.startedAt = this.time;
+      this._seedField();
+    }
     this._loop();
+    return this;
+  };
+
+  /** Enable/disable gradual freezing of the screen edges. */
+  SnowMindInstance.prototype.setFrost = function (on) {
+    this.opts.frost = !!on;
     return this;
   };
 
@@ -504,7 +612,7 @@
   var defaultInstance = null;
 
   return {
-    version: '1.0.1',
+    version: '1.1.0',
     PRESETS: PRESETS,
     create: function (options) { return new SnowMindInstance(options); },
     /** Shortcut: one shared full-screen instance. */
