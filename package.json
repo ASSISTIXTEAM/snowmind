@@ -1,0 +1,30 @@
+{
+  "name": "snowmind",
+  "version": "1.0.0",
+  "description": "Smart snowfall for any website — a living weather engine that senses mouse, scroll, weather and sound. Zero dependencies.",
+  "main": "snowmind.js",
+  "module": "snowmind.mjs",
+  "unpkg": "snowmind.js",
+  "jsdelivr": "snowmind.js",
+  "license": "MIT",
+  "author": "SnowMind contributors",
+  "homepage": "https://assistixteam.github.io/snowmind/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ASSISTIXTEAM/snowmind.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ASSISTIXTEAM/snowmind/issues"
+  },
+  "keywords": [
+    "snow", "snowfall", "winter", "christmas", "canvas", "particles",
+    "weather", "animation", "frontend", "zero-dependency"
+  ],
+  "files": [
+    "snowmind.js",
+    "snowmind.mjs",
+    "drivers",
+    "README.md",
+    "LICENSE"
+  ]
+}

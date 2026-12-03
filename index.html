@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnowMind — smart snowfall for any website</title>
+<meta name="description" content="SnowMind is a dependency-free smart snowfall engine: it breathes on its own, follows your mouse, reacts to scrolling, weather and sound.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: #f4f6ff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: radial-gradient(1200px 700px at 70% -10%, #2b3a6e 0%, transparent 60%),
+                     radial-gradient(900px 600px at 10% 110%, #173a4d 0%, transparent 55%), #070a18; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 56px 20px 80px; }
+  h1 { font-size: clamp(2.6rem, 7vw, 5rem); margin: 0 0 8px; letter-spacing: -0.03em; }
+  .tag { font-size: clamp(1.05rem, 2.4vw, 1.35rem); opacity: .82; max-width: 56ch; line-height: 1.5; }
+  .panel { margin-top: 36px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .card { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 16px; backdrop-filter: blur(8px); }
+  .card h3 { margin: 0 0 10px; font-size: .95rem; text-transform: uppercase; letter-spacing: .08em; opacity: .75; }
+  label { display: block; font-size: .9rem; opacity: .85; margin: 10px 0 4px; }
+  input[type=range] { width: 100%; }
+  button { margin: 4px 4px 0 0; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
+           background: rgba(255,255,255,.08); color: inherit; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,.18); }
+  code, pre { font-family: ui-monospace, Consolas, monospace; }
+  pre { background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 16px; overflow: auto; }
+  .hint { opacity: .65; font-size: .92rem; line-height: 1.55; }
+  a { color: #9fd0ff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>❄️ SnowMind</h1>
+  <p class="tag">Smart snowfall for any website. It breathes on its own, follows your mouse,
+     wakes up when you scroll — and melts away politely when you turn it off.
+     Move your mouse fast sideways and scroll: the snow listens. Zero dependencies, one file.</p>
+
+  <div class="panel">
+    <div class="card">
+      <h3>Weather presets</h3>
+      <button onclick="snow.preset('calm')">🌨 Calm</button>
+      <button onclick="snow.preset('snowfall')">❄️ Snowfall</button>
+      <button onclick="snow.preset('blizzard')">🌪 Blizzard</button>
+      <button onclick="snow.stop()">☀️ Melt</button>
+      <button onclick="snow.start()">▶ Start</button>
+    </div>
+    <div class="card">
+      <h3>Manual control</h3>
+      <label>Intensity <span id="iv">0.70</span></label>
+      <input type="range" min="0" max="1" step="0.01" value="0.7" id="intensity">
+      <label>Wind <span id="wv">0.15</span> (left ↔ right)</label>
+      <input type="range" min="-1" max="1" step="0.01" value="0.15" id="wind">
+      <label>Storm <span id="sv">0.00</span></label>
+      <input type="range" min="0" max="1" step="0.01" value="0" id="storm">
+    </div>
+    <div class="card">
+      <h3>Senses</h3>
+      <label><input type="checkbox" id="ambient" checked> Ambient — snow lives its own life</label>
+      <label><input type="checkbox" id="mouse" checked> Mouse — sweeps push the wind</label>
+      <label><input type="checkbox" id="scroll" checked> Scroll — fast scrolling stirs gusts</label>
+      <p class="hint">Optional drivers in the repo add real weather
+         (<code>drivers/snowmind-weather.js</code>) and music reactivity
+         (<code>drivers/snowmind-audio.js</code>) — the core stays universal.</p>
+    </div>
+  </div>
+
+  <h2 style="margin-top:44px">Use it in 3 lines</h2>
+  <pre>&lt;script src="https://cdn.jsdelivr.net/gh/ASSISTIXTEAM/snowmind@main/snowmind.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  SnowMind.start(); // that's it
+&lt;/script&gt;</pre>
+  <p class="hint">Full API, drivers and tuning in the <a href="https://github.com/ASSISTIXTEAM/snowmind">README</a>.
+     Try also the <a href="examples/basic.html">minimal example</a>.</p>
+</div>
+
+<script src="snowmind.js"></script>
+<script>
+  var snow = SnowMind.start({ density: 0.7, wind: 0.15 });
+  function bind(id, out, fn) {
+    var el = document.getElementById(id), o = document.getElementById(out);
+    el.addEventListener('input', function () { o.textContent = (+el.value).toFixed(2); fn(+el.value); });
+  }
+  bind('intensity', 'iv', function (v) { snow.setIntensity(v); });
+  bind('wind', 'wv', function (v) { snow.setWind(v); });
+  bind('storm', 'sv', function (v) { snow.setStorm(v); });
+  document.getElementById('ambient').addEventListener('change', function (e) { snow.opts.ambient = e.target.checked; });
+  document.getElementById('mouse').addEventListener('change', function (e) { snow.opts.mouse = e.target.checked; });
+  document.getElementById('scroll').addEventListener('change', function (e) { snow.opts.scroll = e.target.checked; });
+</script>
+</body>
+</html>
