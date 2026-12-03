@@ -8,11 +8,11 @@
  * <script>SnowMind.start();</script>
  */
 (function (global, factory) {
-  var api = factory();
+  var api = factory(global);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof define === 'function' && define.amd) define(function () { return api; });
   global.SnowMind = api;
-})(typeof window !== 'undefined' ? window : globalThis, function () {
+})(typeof window !== 'undefined' ? window : globalThis, function (global) {
   'use strict';
 
   function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
@@ -504,7 +504,7 @@
   var defaultInstance = null;
 
   return {
-    version: '1.0.0',
+    version: '1.0.1',
     PRESETS: PRESETS,
     create: function (options) { return new SnowMindInstance(options); },
     /** Shortcut: one shared full-screen instance. */

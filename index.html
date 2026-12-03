@@ -3,88 +3,171 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SnowMind — smart snowfall for any website</title>
-<meta name="description" content="SnowMind is a dependency-free smart snowfall engine: it breathes on its own, follows your mouse, reacts to scrolling, weather and sound.">
+<title>SnowMind</title>
+<meta name="description" content="Smart snowfall for any website. One file, zero dependencies.">
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; color: #f4f6ff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-         background: radial-gradient(1200px 700px at 70% -10%, #2b3a6e 0%, transparent 60%),
-                     radial-gradient(900px 600px at 10% 110%, #173a4d 0%, transparent 55%), #070a18; }
-  .wrap { max-width: 1060px; margin: 0 auto; padding: 56px 20px 80px; }
-  h1 { font-size: clamp(2.6rem, 7vw, 5rem); margin: 0 0 8px; letter-spacing: -0.03em; }
-  .tag { font-size: clamp(1.05rem, 2.4vw, 1.35rem); opacity: .82; max-width: 56ch; line-height: 1.5; }
-  .panel { margin-top: 36px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
-  .card { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 16px; backdrop-filter: blur(8px); }
-  .card h3 { margin: 0 0 10px; font-size: .95rem; text-transform: uppercase; letter-spacing: .08em; opacity: .75; }
-  label { display: block; font-size: .9rem; opacity: .85; margin: 10px 0 4px; }
-  input[type=range] { width: 100%; }
-  button { margin: 4px 4px 0 0; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25);
-           background: rgba(255,255,255,.08); color: inherit; cursor: pointer; }
-  button:hover { background: rgba(255,255,255,.18); }
-  code, pre { font-family: ui-monospace, Consolas, monospace; }
-  pre { background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 16px; overflow: auto; }
-  .hint { opacity: .65; font-size: .92rem; line-height: 1.55; }
-  a { color: #9fd0ff; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: ui-sans-system, system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+    color: #eef7ff;
+    background:
+      radial-gradient(900px 520px at 78% -8%, rgba(148, 210, 255, .20), transparent 62%),
+      radial-gradient(760px 560px at 8% 108%, rgba(94, 234, 212, .12), transparent 58%),
+      linear-gradient(165deg, #0a1626 0%, #0a2033 46%, #07131f 100%);
+    overflow-x: hidden;
+  }
+  /* faint ice crystals in the background, no images */
+  body::before {
+    content: "❄  ❅   ❄    ❅  ❄\A   ❅   ❄  ❅    ❄\A ❄    ❅   ❄  ❅";
+    white-space: pre;
+    position: fixed; inset: 0;
+    padding: 4vh 6vw;
+    font-size: clamp(28px, 4.5vw, 54px);
+    line-height: 2.4;
+    letter-spacing: .6em;
+    color: rgba(190, 225, 255, .05);
+    pointer-events: none;
+  }
+  .wrap {
+    position: relative; z-index: 2;
+    min-height: 100%;
+    display: grid; place-items: center;
+    padding: 28px 18px 90px;
+  }
+  .glass {
+    width: min(560px, 100%);
+    padding: clamp(30px, 5vw, 48px);
+    border-radius: 28px;
+    background: linear-gradient(145deg, rgba(255,255,255,.13), rgba(255,255,255,.045) 55%, rgba(170,220,255,.07));
+    border: 1px solid rgba(220, 240, 255, .22);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.32),
+      inset 0 -1px 0 rgba(160, 210, 245, .10),
+      0 24px 70px rgba(0, 8, 20, .45);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    text-align: center;
+  }
+  .mark { font-size: 30px; filter: drop-shadow(0 4px 14px rgba(140,210,255,.45)); }
+  h1 {
+    margin-top: 10px;
+    font-size: clamp(40px, 8vw, 58px);
+    font-weight: 200;
+    letter-spacing: -.03em;
+  }
+  h1 b { font-weight: 650; }
+  .tag { margin: 12px auto 0; max-width: 38ch; font-size: 15px; line-height: 1.65; color: rgba(230,245,255,.72); font-weight: 300; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 30px; }
+  button {
+    appearance: none; cursor: pointer;
+    padding: 8px 16px; border-radius: 999px;
+    color: rgba(238,248,255,.88); font: inherit; font-size: 13px;
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(220,240,255,.20);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.22);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: background .2s, transform .2s;
+  }
+  button:hover { background: rgba(255,255,255,.15); }
+  button:active { transform: scale(.97); }
+  .sliders { margin: 26px auto 0; max-width: 360px; text-align: left; }
+  label { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: rgba(225,242,255,.55); margin: 14px 0 6px; }
+  input[type="range"] { width: 100%; accent-color: #a8d8ff; height: 18px; cursor: pointer; }
+  .senses { display: flex; gap: 16px; justify-content: center; margin-top: 22px; font-size: 12px; color: rgba(225,242,255,.62); }
+  .senses label { display: inline; margin: 0; letter-spacing: 0; text-transform: none; font-size: 12px; color: inherit; cursor: pointer; }
+  .senses input { accent-color: #a8d8ff; vertical-align: -2px; }
+  .install {
+    position: fixed; z-index: 2; left: 50%; bottom: 18px; transform: translateX(-50%);
+    max-width: calc(100vw - 24px);
+    padding: 9px 16px; border-radius: 999px;
+    font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+    color: rgba(230,246,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: rgba(190, 225, 255, .07);
+    border: 1px solid rgba(220,240,255,.18);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.20);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    cursor: pointer;
+  }
+  .install:hover { background: rgba(190,225,255,.13); }
+  #err { display:none; margin-top:16px; font-size:13px; color:#ffb4b4; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>❄️ SnowMind</h1>
-  <p class="tag">Smart snowfall for any website. It breathes on its own, follows your mouse,
-     wakes up when you scroll — and melts away politely when you turn it off.
-     Move your mouse fast sideways and scroll: the snow listens. Zero dependencies, one file.</p>
+<main class="wrap">
+  <section class="glass">
+    <div class="mark">❄️</div>
+    <h1>Snow<b>Mind</b></h1>
+    <p class="tag">Smart snowfall for any website.<br>It breathes, follows your mouse, melts when you say so.</p>
 
-  <div class="panel">
-    <div class="card">
-      <h3>Weather presets</h3>
-      <button onclick="snow.preset('calm')">🌨 Calm</button>
-      <button onclick="snow.preset('snowfall')">❄️ Snowfall</button>
-      <button onclick="snow.preset('blizzard')">🌪 Blizzard</button>
-      <button onclick="snow.stop()">☀️ Melt</button>
-      <button onclick="snow.start()">▶ Start</button>
+    <div class="presets">
+      <button data-preset="calm">calm</button>
+      <button data-preset="snowfall">snowfall</button>
+      <button data-preset="blizzard">blizzard</button>
+      <button id="toggle">melt</button>
     </div>
-    <div class="card">
-      <h3>Manual control</h3>
+
+    <div class="sliders">
       <label>Intensity <span id="iv">0.70</span></label>
-      <input type="range" min="0" max="1" step="0.01" value="0.7" id="intensity">
-      <label>Wind <span id="wv">0.15</span> (left ↔ right)</label>
-      <input type="range" min="-1" max="1" step="0.01" value="0.15" id="wind">
-      <label>Storm <span id="sv">0.00</span></label>
-      <input type="range" min="0" max="1" step="0.01" value="0" id="storm">
+      <input type="range" id="intensity" min="0" max="1" step="0.01" value="0.7">
+      <label>Wind <span id="wv">0.15</span></label>
+      <input type="range" id="wind" min="-1" max="1" step="0.01" value="0.15">
     </div>
-    <div class="card">
-      <h3>Senses</h3>
-      <label><input type="checkbox" id="ambient" checked> Ambient — snow lives its own life</label>
-      <label><input type="checkbox" id="mouse" checked> Mouse — sweeps push the wind</label>
-      <label><input type="checkbox" id="scroll" checked> Scroll — fast scrolling stirs gusts</label>
-      <p class="hint">Optional drivers in the repo add real weather
-         (<code>drivers/snowmind-weather.js</code>) and music reactivity
-         (<code>drivers/snowmind-audio.js</code>) — the core stays universal.</p>
+
+    <div class="senses">
+      <label><input type="checkbox" id="ambient" checked> ambient</label>
+      <label><input type="checkbox" id="mouse" checked> mouse</label>
+      <label><input type="checkbox" id="scroll" checked> scroll</label>
     </div>
-  </div>
+    <p id="err"></p>
+  </section>
+</main>
 
-  <h2 style="margin-top:44px">Use it in 3 lines</h2>
-  <pre>&lt;script src="https://cdn.jsdelivr.net/gh/ASSISTIXTEAM/snowmind@main/snowmind.js"&gt;&lt;/script&gt;
-&lt;script&gt;
-  SnowMind.start(); // that's it
-&lt;/script&gt;</pre>
-  <p class="hint">Full API, drivers and tuning in the <a href="https://github.com/ASSISTIXTEAM/snowmind">README</a>.
-     Try also the <a href="examples/basic.html">minimal example</a>.</p>
-</div>
+<div class="install" id="install" title="Click to copy">&lt;script src="https://cdn.jsdelivr.net/gh/ASSISTIXTEAM/snowmind@main/snowmind.js"&gt;&lt;/script&gt;</div>
 
-<script src="snowmind.js"></script>
+<script src="snowmind.js?v=1.0.1"></script>
 <script>
-  var snow = SnowMind.start({ density: 0.7, wind: 0.15 });
-  function bind(id, out, fn) {
-    var el = document.getElementById(id), o = document.getElementById(out);
-    el.addEventListener('input', function () { o.textContent = (+el.value).toFixed(2); fn(+el.value); });
-  }
-  bind('intensity', 'iv', function (v) { snow.setIntensity(v); });
-  bind('wind', 'wv', function (v) { snow.setWind(v); });
-  bind('storm', 'sv', function (v) { snow.setStorm(v); });
-  document.getElementById('ambient').addEventListener('change', function (e) { snow.opts.ambient = e.target.checked; });
-  document.getElementById('mouse').addEventListener('change', function (e) { snow.opts.mouse = e.target.checked; });
-  document.getElementById('scroll').addEventListener('change', function (e) { snow.opts.scroll = e.target.checked; });
+  (function () {
+    var err = document.getElementById('err');
+    function fail(msg) { err.style.display = 'block'; err.textContent = msg; }
+    if (typeof SnowMind === 'undefined') { fail('SnowMind failed to load.'); return; }
+
+    var on = true;
+    var snow;
+    try {
+      /* zIndex 1: snow sits behind the glass, so the panel frosts it */
+      snow = SnowMind.create({ zIndex: 1, density: 0.7, wind: 0.15 });
+      snow.start();
+    } catch (e) { fail('SnowMind error: ' + e.message); return; }
+
+    document.querySelectorAll('[data-preset]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!on) { snow.start(); on = true; document.getElementById('toggle').textContent = 'melt'; }
+        snow.preset(b.getAttribute('data-preset'));
+      });
+    });
+    document.getElementById('toggle').addEventListener('click', function () {
+      on = !on;
+      if (on) snow.start(); else snow.stop();
+      this.textContent = on ? 'melt' : 'snow';
+    });
+    function bind(id, out, fn) {
+      var el = document.getElementById(id), o = document.getElementById(out);
+      el.addEventListener('input', function () { o.textContent = (+el.value).toFixed(2); fn(+el.value); });
+    }
+    bind('intensity', 'iv', function (v) { snow.setIntensity(v); });
+    bind('wind', 'wv', function (v) { snow.setWind(v); });
+    ['ambient', 'mouse', 'scroll'].forEach(function (id) {
+      document.getElementById(id).addEventListener('change', function (e) { snow.opts[id] = e.target.checked; });
+    });
+    document.getElementById('install').addEventListener('click', function () {
+      var text = '<script src="https://cdn.jsdelivr.net/gh/ASSISTIXTEAM/snowmind@main/snowmind.js"><\/script>\n<script>SnowMind.start();<\/script>';
+      if (navigator.clipboard) navigator.clipboard.writeText(text);
+      this.textContent = 'copied ❄️';
+      var self = this;
+      setTimeout(function () { self.innerHTML = '&lt;script src="https://cdn.jsdelivr.net/gh/ASSISTIXTEAM/snowmind@main/snowmind.js"&gt;&lt;/script&gt;'; }, 1400);
+    });
+  })();
 </script>
 </body>
 </html>
